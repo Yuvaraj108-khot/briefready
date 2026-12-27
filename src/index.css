@@ -1,0 +1,186 @@
+@import "tailwindcss";
+
+@theme {
+  /* BriefReady editorial paper-and-ink palette */
+  --color-paper: #f4efe3;
+  --color-paper-soft: #fbf8f1;
+  --color-ink: #1c1b22;
+  --color-ink-muted: #524f5a;
+  --color-highlighter: #ffd84d;
+  --color-red-pen: #b92f1b;
+  --color-green-ok: #1b6b45;
+  --color-amber-warn: #8a6100;
+
+  /* Typography */
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-note: "Caveat", ui-serif, cursive;
+
+  /* Offset ink shadows */
+  --shadow-ink-sm: 2px 2px 0 0 #1c1b22;
+  --shadow-ink: 4px 4px 0 0 #1c1b22;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 50;
+  padding: 0.6rem 1rem;
+  background-color: var(--color-ink);
+  color: var(--color-paper-soft);
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: 0 0 8px 0;
+}
+
+.skip-link:focus {
+  left: 0;
+}
+
+.paper-card {
+  background-color: var(--color-paper-soft);
+  border: 2px solid var(--color-ink);
+  border-radius: 12px;
+  box-shadow: var(--shadow-ink);
+}
+
+.ink-mark {
+  background-color: var(--color-highlighter);
+  padding: 0 0.12em;
+  border-radius: 4px;
+}
+
+/* Short highlighter swipe animation on headings and active quotes */
+@keyframes highlighter-sweep {
+  from {
+    background-size: 0% 100%;
+  }
+  to {
+    background-size: 100% 100%;
+  }
+}
+
+.ink-mark-animate {
+  background-color: transparent;
+  background-image: linear-gradient(
+    to right,
+    var(--color-highlighter),
+    var(--color-highlighter)
+  );
+  background-repeat: no-repeat;
+  background-position: 0 0;
+  background-size: 100% 100%;
+  animation: highlighter-sweep 420ms ease-out both;
+}
+
+/* Staggered arrival for brief item cards */
+@keyframes card-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-arrive {
+  animation: card-arrive 260ms ease-out both;
+}
+
+/* Interactive quote marks inside the original client message */
+.quote-mark {
+  display: inline;
+  text-align: left;
+  border: 0;
+  border-radius: 4px;
+  padding: 0 2px;
+  font: inherit;
+  color: var(--color-ink);
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+
+.quote-mark-confirmed {
+  background-color: rgba(27, 107, 69, 0.14);
+  box-shadow: inset 0 -2px 0 rgba(27, 107, 69, 0.55);
+}
+
+.quote-mark-unclear {
+  background-color: rgba(255, 216, 77, 0.45);
+  box-shadow: inset 0 -2px 0 rgba(138, 97, 0, 0.65);
+}
+
+.quote-mark-active {
+  background-color: var(--color-highlighter);
+  box-shadow: 0 0 0 2px var(--color-ink);
+  background-image: linear-gradient(
+    to right,
+    var(--color-highlighter),
+    var(--color-highlighter)
+  );
+  background-repeat: no-repeat;
+  animation: highlighter-sweep 220ms ease-out both;
+}
+
+/* Subtle paper button press feedback */
+.ink-btn {
+  border: 2px solid var(--color-ink);
+  border-radius: 10px;
+  box-shadow: var(--shadow-ink-sm);
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 120ms ease;
+}
+
+.ink-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 3px 3px 0 0 var(--color-ink);
+}
+
+.ink-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
