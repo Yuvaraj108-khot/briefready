@@ -85,7 +85,6 @@ export interface FormatBriefOptions {
   editedIds: ReadonlySet<string>;
   summaryEdited: boolean;
   checkedDeliverableIds: ReadonlySet<string>;
-  isDemo: boolean;
 }
 
 export function formatBriefMarkdown({
@@ -94,7 +93,6 @@ export function formatBriefMarkdown({
   editedIds,
   summaryEdited,
   checkedDeliverableIds,
-  isDemo,
 }: FormatBriefOptions): string {
   const stats = computeReadiness(items);
   const openQuestions = sortQuestionsByPriority(items);
@@ -102,7 +100,7 @@ export function formatBriefMarkdown({
   const lines: string[] = [
     "# Project Brief",
     "",
-    isDemo ? "_Generated in Demo data mode — verify before sending._" : "_Verified against the pasted client text._",
+    "_Verified against the pasted client text._",
     "",
     `**Readiness:** ${stats.confirmed} of ${stats.total} items confirmed (${stats.confirmed} confirmed, ${stats.unclear} unclear, ${stats.missing} missing)`,
     "",

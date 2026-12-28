@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_REQUESTS } from "./samples";
+import { SAMPLE_REQUESTS } from "./testFixtures.ts";
 import {
   CATEGORIES,
   MAX_INPUT_CHARS,

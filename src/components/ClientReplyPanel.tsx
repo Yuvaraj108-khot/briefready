@@ -2,13 +2,12 @@ import { useState, type FormEvent } from "react";
 import type { ReplyChange } from "../../shared/priority";
 import {
   DEFAULT_SAMPLE,
-  DEMO_BAKERY_REPLY,
+  SAMPLE_BAKERY_REPLY,
 } from "../../shared/samples";
 import { CATEGORY_LABELS, MAX_REPLY_CHARS } from "../../shared/schema";
 
 interface ClientReplyPanelProps {
   originalText: string;
-  isDemo: boolean;
   isSubmitting: boolean;
   error: string | null;
   changes: readonly ReplyChange[];
@@ -36,7 +35,6 @@ const CHANGE_BADGE: Record<ReplyChange["kind"], { label: string; className: stri
 
 export function ClientReplyPanel({
   originalText,
-  isDemo,
   isSubmitting,
   error,
   changes,
@@ -94,12 +92,12 @@ export function ClientReplyPanel({
             </p>
           </div>
 
-          {isBakerySample && isDemo && (
+          {isBakerySample && (
             <button
               type="button"
               id="try-sample-reply-btn"
               onClick={() => {
-                setReplyText(DEMO_BAKERY_REPLY);
+                setReplyText(SAMPLE_BAKERY_REPLY);
                 setLocalError(null);
               }}
               className="ink-btn shrink-0 bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:bg-highlighter"

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SAMPLE_REQUESTS } from "./samples";
+import { SAMPLE_REQUESTS } from "./testFixtures.ts";
 import { CATEGORIES, TO_BE_CONFIRMED } from "./schema";
 import { findQuoteRange, verifyResult } from "./verifier";
 

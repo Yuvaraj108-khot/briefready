@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SAMPLE,
   DEMO_BAKERY_FOLLOWUP_RESULT,
-} from "./samples";
+} from "./testFixtures.ts";
 import {
   computeReadiness,
   formatBriefMarkdown,
@@ -147,7 +147,6 @@ describe("formatBriefMarkdown", () => {
       editedIds: new Set(["bakery-pages"]),
       summaryEdited: true,
       checkedDeliverableIds: new Set(["bakery-pages"]),
-      isDemo: true,
     });
 
     expect(md).toContain("2 of 6 items confirmed");

@@ -17,7 +17,6 @@ interface AuditState {
   checkedDeliverableIds: Set<string>;
   warnings: string[];
   nonProject: boolean;
-  isDemo: boolean;
   sampleTitle: string | null;
   replyChanges: ReplyChange[];
 }
@@ -55,7 +54,6 @@ export function App() {
         checkedDeliverableIds: new Set<string>(),
         warnings: response.warnings,
         nonProject: Boolean(response.nonProject),
-        isDemo: response.isDemo,
         sampleTitle: findMatchingSampleTitle(text),
         replyChanges: [],
       });
@@ -95,7 +93,6 @@ export function App() {
           items: mergedItems,
           warnings: response.warnings,
           nonProject: Boolean(response.nonProject),
-          isDemo: response.isDemo,
           replyChanges: changes,
         };
       });
@@ -166,10 +163,7 @@ export function App() {
         Skip to main content
       </a>
 
-      <Header
-        isDemo={audit?.isDemo ?? false}
-        onResetHome={audit ? handleBackToPaste : undefined}
-      />
+      <Header onResetHome={audit ? handleBackToPaste : undefined} />
 
       <div className="flex-1">
         {audit ? (
@@ -183,7 +177,6 @@ export function App() {
             checkedDeliverableIds={audit.checkedDeliverableIds}
             warnings={audit.warnings}
             nonProject={audit.nonProject}
-            isDemo={audit.isDemo}
             sampleTitle={audit.sampleTitle}
             isReanalyzing={isReanalyzing}
             replyError={replyError}
@@ -211,10 +204,7 @@ export function App() {
       <footer className="border-t-2 border-ink/15 bg-paper">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-4 text-xs text-ink-muted">
           <span>BriefReady &middot; Built by VaultX</span>
-          <span>
-            Nothing is saved to your browser or logged.
-            {audit?.isDemo ? " Showing Demo data." : ""}
-          </span>
+          <span>Nothing is saved to your browser or logged.</span>
         </div>
       </footer>
     </div>

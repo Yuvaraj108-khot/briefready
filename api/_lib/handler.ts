@@ -5,13 +5,13 @@ import {
   type AnalyzeResponse,
 } from "../../shared/schema.ts";
 import { verifyResult } from "../../shared/verifier.ts";
-import { buildDemoResult, looksNonProject } from "./demoResponder.ts";
 import {
   LlmAdapterError,
   createLlmCaller,
   readLlmConfigFromEnv,
   type LlmCaller,
 } from "./llmAdapter.ts";
+import { looksNonProject } from "./nonProject.ts";
 import { buildUserMessage } from "./prompt.ts";
 import { checkRateLimit } from "./rateLimit.ts";
 
@@ -40,7 +40,7 @@ function parseJsonObject(raw: string): unknown {
 
 /**
  * Framework-agnostic request handler for POST /api/analyze.
- * Reused by Vercel (`api/analyze.ts`), Vite dev middleware, and Vitest tests.
+ * Always calls the configured LLM provider and runs the deterministic quote verifier.
  * Never logs or persists pasted client text.
  */
 export async function handleAnalyzeRequest(
@@ -49,7 +49,10 @@ export async function handleAnalyzeRequest(
   if (options.method.toUpperCase() !== "POST") {
     return {
       status: 405,
-      body: { error: "Use POST to call /api/analyze.", code: "method_not_allowed" },
+      body: {
+        error: "Use POST to call /api/analyze.",
+        code: "method_not_allowed",
+      },
       headers: { Allow: "POST" },
     };
   }
@@ -100,21 +103,6 @@ export async function handleAnalyzeRequest(
 
   const combinedSource = replyText ? `${text}\n\n${replyText}` : text;
   const env = options.env ?? process.env;
-  const isMockMode = env.MOCK === "true";
-
-  if (isMockMode) {
-    const demo = buildDemoResult(text, replyText);
-    const verified = verifyResult(demo.result, combinedSource);
-    return {
-      status: 200,
-      body: {
-        result: verified.result,
-        isDemo: true,
-        warnings: [...demo.warnings, ...verified.warnings],
-        nonProject: demo.nonProject,
-      },
-    };
-  }
 
   let caller: LlmCaller;
   try {
@@ -123,11 +111,21 @@ export async function handleAnalyzeRequest(
     } else {
       const config = readLlmConfigFromEnv(env);
       if (!config) {
+        const missing: string[] = [];
+        if (!env.LLM_API_KEY?.trim() && !env.GROQ_API_KEY?.trim()) {
+          missing.push("GROQ_API_KEY (or LLM_API_KEY)");
+        }
+        if (
+          !env.LLM_MODEL?.trim() &&
+          env.LLM_PROVIDER?.trim().toLowerCase() !== "groq" &&
+          !env.GROQ_API_KEY?.trim()
+        ) {
+          missing.push("LLM_MODEL");
+        }
         return {
           status: 503,
           body: {
-            error:
-              "No AI provider key is configured on the server. Set LLM_API_KEY and LLM_MODEL, or set MOCK=true for demo mode.",
+            error: `Live AI is not configured yet (missing ${missing.join(" and ")}). Add them to .env.local or your server environment and restart.`,
             code: "not_configured",
           },
         };
@@ -197,7 +195,6 @@ export async function handleAnalyzeRequest(
       status: 200,
       body: {
         result: verified.result,
-        isDemo: false,
         warnings: nonProject
           ? [
               "This text does not appear to describe a project request. Double-check before sending.",

@@ -17,21 +17,22 @@ Code enforces this rule after the AI runs ([`shared/verifier.ts`](shared/verifie
 ```bash
 npm install
 cp .env.example .env.local
+# Fill in LLM_PROVIDER, LLM_API_KEY, and LLM_MODEL in .env.local
 npm run dev
 ```
 
 Open the local URL printed by Vite.
 
-By default, local development runs `POST /api/analyze` through the exact same handler used in production ([`api/_lib/handler.ts`](api/_lib/handler.ts)). When `LLM_API_KEY` is not set in local dev, it defaults to `MOCK=true` and visibly displays **Demo data** on screen.
+Every request to `POST /api/analyze` runs live through the exact same handler used in production ([`api/_lib/handler.ts`](api/_lib/handler.ts)). There is no mock or fake fallback mode at runtime; if credentials are missing, the API honestly returns HTTP `503` telling you which environment variables to set.
 
 ### Environment Variables
 
 | Variable | Purpose | Required |
 |---|---|---|
-| `MOCK` | Set to `"true"` to return built-in sample results labelled **Demo data** without calling an AI provider. | Optional (default in local dev without key) |
-| `LLM_PROVIDER` | `"gemini"` (default) or `"openai"`. Kept behind one adapter ([`api/_lib/llmAdapter.ts`](api/_lib/llmAdapter.ts)). | Live mode only |
-| `LLM_API_KEY` | Provider API key. Never prefix with `VITE_` and never expose to the browser. | Live mode only |
-| `LLM_MODEL` | Model identifier for your chosen provider (e.g. your current Gemini or OpenAI model supporting structured JSON outputs). | Live mode only |
+| `GROQ_API_KEY` | Shortcut for Groq (auto-selects `groq` + `openai/gpt-oss-120b` with strict JSON schema output). | Yes (unless using `LLM_API_KEY`) |
+| `LLM_PROVIDER` | `"groq"`, `"gemini"`, or `"openai"`. Kept behind one adapter ([`api/_lib/llmAdapter.ts`](api/_lib/llmAdapter.ts)). | Optional |
+| `LLM_API_KEY` | Provider API key. Never prefix with `VITE_` and never expose to the browser. | Yes (if not using `GROQ_API_KEY`) |
+| `LLM_MODEL` | Model identifier (defaults to `openai/gpt-oss-120b` for Groq; required for Gemini/OpenAI). | Optional for Groq |
 
 ## Commands
 
@@ -54,16 +55,16 @@ Browser (React + Vite + Tailwind)
 Serverless Handler (api/_lib/handler.ts)
   1. Method check (POST only) + sliding-window rate limit (20 req/min/IP)
   2. Zod input validation (<= 4000 chars, >= 20 chars)
-  3. MOCK=true -> api/_lib/demoResponder.ts (10 samples + bakery reply)
-     Live mode -> api/_lib/llmAdapter.ts (structured JSON output, 25s timeout, retry once)
+  3. api/_lib/llmAdapter.ts (Gemini x-goog-api-key or OpenAI Bearer, structured JSON output, 25s timeout, retry once)
   4. shared/verifier.ts (deterministic quote check, downgrades, absent categories)
         |
         v
 Shared Pure Helpers (shared/)
-  - schema.ts    Zod schemas & constants shared across frontend & backend
-  - verifier.ts  Normalized quote matching (case, spaces, curly quotes)
-  - priority.ts  Question ordering, readiness stats, reply merge, Markdown export
-  - samples.ts   10 varied sample requests + bakery follow-up reply
+  - schema.ts        Zod schemas & constants shared across frontend & backend
+  - verifier.ts      Normalized quote matching (case, spaces, curly quotes)
+  - priority.ts      Question ordering, readiness stats, reply merge, Markdown export
+  - samples.ts       Raw input message examples for "Try a sample" (no canned outputs)
+  - testFixtures.ts  Vitest-only expected outputs for automated tests
 ```
 
 ## How Verification & Honesty Work
@@ -87,24 +88,12 @@ Shared Pure Helpers (shared/)
 
 1. Push the repository to GitHub and import it into Vercel.
 2. [`vercel.json`](vercel.json) is already configured for Vite + `/api/*`.
-3. Set environment variables in Vercel Project Settings:
-   - Demo deployment: `MOCK=true`
-   - Live AI deployment: `MOCK=false`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`
-4. Deploy and test the 10 built-in sample requests plus an empty, very short, and custom message.
-
-## 3-Minute Demo Script
-
-1. **Problem (0:20):** Paste the bakery sample (`Try a sample`) — vague words like `"modern"` and `"ASAP"`, missing content and done criteria.
-2. **Audit view (0:45):** Submit and show **2 of 6 items confirmed**. Click `"Visual style"` to highlight `"modern website"` in the original message.
-3. **Edit & track (0:35):** Edit one item (e.g. change status or add a note) and show the **Edited by you** badge + deliverable checkbox.
-4. **Questions (0:30):** Open **Questions** tab — point out code-enforced priority (`done criteria` first) and click **Copy all**.
-5. **Client reply (0:35):** Open **Paste client reply**, click **Try a sample reply**, submit — show **What changed**, kept user edit, updated readiness, and highlighted reply quotes.
-6. **Export (0:15):** Click **Download as Markdown** to show the clean handoff brief.
+3. Set `LLM_PROVIDER`, `LLM_API_KEY`, and `LLM_MODEL` in Vercel Project Settings.
+4. Deploy and test the sample requests plus empty, very short, and custom messages.
 
 ## Limitations
 
 - The in-memory rate limiter is best-effort per serverless instance (swap for Upstash/Redis for high-traffic production).
-- In `MOCK=true` mode, only the 10 built-in samples and the bakery follow-up reply return pre-checked extractions; custom text honestly falls back to all-missing items.
 - The non-project text check uses a conservative keyword heuristic.
 - Live AI output quality depends on the configured provider and model, though deterministic quote verification protects against hallucinated quotes.
 
@@ -112,8 +101,7 @@ Shared Pure Helpers (shared/)
 
 - **Core libraries:** React 19, Vite 8, TypeScript 7, Tailwind CSS v4, Zod 4, Vitest 5, oxlint.
 - **Fonts:** Bricolage Grotesque, Inter, Caveat (Google Fonts).
-- **AI coding assistance:** Built iteratively with AI coding assistance following the VaultX master prompt and phased build plan.
-- **Runtime AI:** Optional via a single server-side adapter supporting Google Gemini (`generateContent` with `responseJsonSchema`) or OpenAI (`chat/completions` with `json_schema` strict structured outputs). Demo mode makes no external AI calls.
+- **Runtime AI:** Server-side adapter supporting Google Gemini (`generateContent` with `responseJsonSchema`) and OpenAI (`chat/completions` with `json_schema` strict structured outputs).
 
 ## License
 

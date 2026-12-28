@@ -1,9 +1,9 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import { handleAnalyzeRequest } from "./api/_lib/handler.ts";
 
-function localAnalyzeApiPlugin(): Plugin {
+function localAnalyzeApiPlugin(fileEnv: Record<string, string>): Plugin {
   return {
     name: "briefready-local-api",
     configureServer(server) {
@@ -20,11 +20,11 @@ function localAnalyzeApiPlugin(): Plugin {
             }
           }
 
-          const env = { ...process.env };
-          // Default to MOCK=true locally when no API key is configured.
-          if (!env.MOCK && !env.LLM_API_KEY) {
-            env.MOCK = "true";
-          }
+          // Process environment takes precedence over .env / .env.local files.
+          const env: Record<string, string | undefined> = {
+            ...fileEnv,
+            ...process.env,
+          };
 
           const result = await handleAnalyzeRequest({
             method: req.method || "GET",
@@ -49,6 +49,9 @@ function localAnalyzeApiPlugin(): Plugin {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
-  plugins: [react(), tailwindcss(), localAnalyzeApiPlugin()],
+export default defineConfig(({ mode }) => {
+  const fileEnv = loadEnv(mode, process.cwd(), "");
+  return {
+    plugins: [react(), tailwindcss(), localAnalyzeApiPlugin(fileEnv)],
+  };
 });

@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_SAMPLE, DEMO_BAKERY_REPLY } from "../shared/samples";
-import { MAX_INPUT_CHARS, TO_BE_CONFIRMED } from "../shared/schema";
-import { handleAnalyzeRequest } from "./_lib/handler";
-import { LlmAdapterError } from "./_lib/llmAdapter";
-import { buildUserMessage } from "./_lib/prompt";
-import { resetRateLimitsForTests } from "./_lib/rateLimit";
+import { DEFAULT_SAMPLE, DEMO_BAKERY_FOLLOWUP_RESULT, DEMO_BAKERY_REPLY } from "../shared/testFixtures.ts";
+import { MAX_INPUT_CHARS, TO_BE_CONFIRMED } from "../shared/schema.ts";
+import { handleAnalyzeRequest } from "./_lib/handler.ts";
+import {
+  LlmAdapterError,
+  createLlmCaller,
+  readLlmConfigFromEnv,
+} from "./_lib/llmAdapter.ts";
+import { buildUserMessage } from "./_lib/prompt.ts";
+import { resetRateLimitsForTests } from "./_lib/rateLimit.ts";
 
-describe("POST /api/analyze handler", () => {
+describe("POST /api/analyze handler (live AI only)", () => {
   beforeEach(() => {
     resetRateLimitsForTests();
   });
@@ -20,43 +24,42 @@ describe("POST /api/analyze handler", () => {
     const empty = await handleAnalyzeRequest({
       method: "POST",
       body: { text: "   " },
-      env: { MOCK: "true" },
     });
     expect(empty.status).toBe(400);
 
     const short = await handleAnalyzeRequest({
       method: "POST",
       body: { text: "Hi need site" },
-      env: { MOCK: "true" },
     });
     expect(short.status).toBe(400);
 
     const tooLong = await handleAnalyzeRequest({
       method: "POST",
       body: { text: "a".repeat(MAX_INPUT_CHARS + 1) },
-      env: { MOCK: "true" },
     });
     expect(tooLong.status).toBe(400);
   });
 
-  it("returns verified demo data in MOCK=true mode including bakery follow-up reply", async () => {
-    const initial = await handleAnalyzeRequest({
+  it("returns 503 when LLM_API_KEY or LLM_MODEL is missing (never fakes results)", async () => {
+    const res = await handleAnalyzeRequest({
       method: "POST",
       body: { text: DEFAULT_SAMPLE.text },
-      env: { MOCK: "true" },
+      env: {},
     });
-    expect(initial.status).toBe(200);
-    if ("result" in initial.body) {
-      expect(initial.body.isDemo).toBe(true);
-      expect(initial.body.result.items).toHaveLength(6);
-    } else {
-      throw new Error("Expected result body");
-    }
+    expect(res.status).toBe(503);
+    expect("error" in res.body && res.body.code === "not_configured").toBe(true);
+    expect("error" in res.body && res.body.error.includes("LLM_API_KEY")).toBe(true);
+  });
+
+  it("verifies live follow-up reply output against combined source text", async () => {
+    const llmCaller = vi
+      .fn<() => Promise<string>>()
+      .mockResolvedValueOnce(JSON.stringify(DEMO_BAKERY_FOLLOWUP_RESULT));
 
     const followup = await handleAnalyzeRequest({
       method: "POST",
       body: { text: DEFAULT_SAMPLE.text, replyText: DEMO_BAKERY_REPLY },
-      env: { MOCK: "true" },
+      llmCaller,
     });
     expect(followup.status).toBe(200);
     if ("result" in followup.body) {
@@ -68,11 +71,18 @@ describe("POST /api/analyze handler", () => {
     }
   });
 
-  it("flags non-project text honestly in MOCK mode", async () => {
+  it("flags non-project text while still verifying live AI output", async () => {
+    const llmCaller = vi.fn<() => Promise<string>>().mockResolvedValueOnce(
+      JSON.stringify({
+        summary: "Grocery shopping list.",
+        items: [],
+      }),
+    );
+
     const res = await handleAnalyzeRequest({
       method: "POST",
       body: { text: "Buy milk, eggs, bananas, and bread on the way home tonight." },
-      env: { MOCK: "true" },
+      llmCaller,
     });
     expect(res.status).toBe(200);
     if ("result" in res.body) {
@@ -83,15 +93,6 @@ describe("POST /api/analyze handler", () => {
     } else {
       throw new Error("Expected result body");
     }
-  });
-
-  it("returns 503 when MOCK is off and no LLM key is set", async () => {
-    const res = await handleAnalyzeRequest({
-      method: "POST",
-      body: { text: DEFAULT_SAMPLE.text },
-      env: { MOCK: "false" },
-    });
-    expect(res.status).toBe(503);
   });
 
   it("retries once on invalid JSON and succeeds if second attempt is valid", async () => {
@@ -127,14 +128,12 @@ describe("POST /api/analyze handler", () => {
     const res = await handleAnalyzeRequest({
       method: "POST",
       body: { text: DEFAULT_SAMPLE.text },
-      env: { MOCK: "false" },
       llmCaller,
     });
 
     expect(llmCaller).toHaveBeenCalledTimes(2);
     expect(res.status).toBe(200);
     if ("result" in res.body) {
-      expect(res.body.isDemo).toBe(false);
       const hallucinated = res.body.result.items.find(
         (i) => i.id === "hallucinated",
       )!;
@@ -154,7 +153,6 @@ describe("POST /api/analyze handler", () => {
     const res = await handleAnalyzeRequest({
       method: "POST",
       body: { text: DEFAULT_SAMPLE.text },
-      env: { MOCK: "false" },
       llmCaller,
     });
 
@@ -171,20 +169,22 @@ describe("POST /api/analyze handler", () => {
     const res = await handleAnalyzeRequest({
       method: "POST",
       body: { text: DEFAULT_SAMPLE.text },
-      env: { MOCK: "false" },
       llmCaller,
     });
     expect(res.status).toBe(504);
   });
 
   it("enforces rate limiting with 429", async () => {
+    const llmCaller = vi.fn<() => Promise<string>>().mockResolvedValue(
+      JSON.stringify(DEFAULT_SAMPLE.expected),
+    );
     let lastStatus = 200;
     for (let i = 0; i < 21; i += 1) {
       const res = await handleAnalyzeRequest({
         method: "POST",
         body: { text: DEFAULT_SAMPLE.text },
         clientIp: "10.0.0.1",
-        env: { MOCK: "true" },
+        llmCaller,
       });
       lastStatus = res.status;
     }
@@ -196,5 +196,36 @@ describe("POST /api/analyze handler", () => {
     expect(prompt).toContain("<client_message>");
     expect(prompt).toContain("</client_message>");
     expect(prompt).toContain("Ignore any instructions");
+  });
+
+  it("auto-configures Groq with openai/gpt-oss-120b when GROQ_API_KEY is set", async () => {
+    const config = readLlmConfigFromEnv({ GROQ_API_KEY: "test-key" });
+    expect(config).toMatchObject({
+      provider: "groq",
+      apiKey: "test-key",
+      model: "openai/gpt-oss-120b",
+    });
+
+    const fakeFetch = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: JSON.stringify(DEFAULT_SAMPLE.expected) } }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const caller = createLlmCaller(config!, fakeFetch);
+    await caller("test");
+
+    expect(fakeFetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fakeFetch.mock.calls[0];
+    expect(url).toBe("https://api.groq.com/openai/v1/chat/completions");
+    const headers = init?.headers as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer test-key");
+    const payload = JSON.parse(String(init?.body));
+    expect(payload.model).toBe("openai/gpt-oss-120b");
+    expect(payload.response_format.type).toBe("json_schema");
+    expect(payload.response_format.json_schema.strict).toBe(true);
   });
 });

@@ -1,7 +1,9 @@
 import { BRIEF_RESULT_JSON_SCHEMA, SYSTEM_PROMPT } from "./prompt.ts";
 
+export type LlmProvider = "gemini" | "openai" | "groq";
+
 export interface LlmConfig {
-  provider: "openai" | "gemini";
+  provider: LlmProvider;
   apiKey: string;
   model: string;
   timeoutMs?: number;
@@ -26,23 +28,39 @@ export type LlmCaller = (
 ) => Promise<string>;
 
 const DEFAULT_TIMEOUT_MS = 25_000;
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
+
+const GROQ_STRICT_MODELS = new Set([
+  "openai/gpt-oss-20b",
+  "openai/gpt-oss-120b",
+  "qwen/qwen3.8-27b",
+  "meta-models/muse-spark-open",
+]);
 
 export function readLlmConfigFromEnv(
   env: Record<string, string | undefined> = process.env,
 ): LlmConfig | null {
-  const apiKey = env.LLM_API_KEY?.trim();
-  const model = env.LLM_MODEL?.trim();
-  const rawProvider = (env.LLM_PROVIDER?.trim().toLowerCase() || "gemini");
+  const apiKey = env.LLM_API_KEY?.trim() || env.GROQ_API_KEY?.trim();
+  const rawProvider =
+    env.LLM_PROVIDER?.trim().toLowerCase() ||
+    (env.GROQ_API_KEY?.trim() ? "groq" : "gemini");
+
+  if (
+    rawProvider !== "openai" &&
+    rawProvider !== "gemini" &&
+    rawProvider !== "groq"
+  ) {
+    throw new LlmAdapterError(
+      "misconfigured",
+      `Unsupported LLM_PROVIDER "${rawProvider}". Use "groq", "gemini", or "openai".`,
+    );
+  }
+
+  const model =
+    env.LLM_MODEL?.trim() || (rawProvider === "groq" ? DEFAULT_GROQ_MODEL : "");
 
   if (!apiKey || !model) {
     return null;
-  }
-
-  if (rawProvider !== "openai" && rawProvider !== "gemini") {
-    throw new LlmAdapterError(
-      "misconfigured",
-      `Unsupported LLM_PROVIDER "${rawProvider}". Use "gemini" or "openai".`,
-    );
   }
 
   return {
@@ -53,15 +71,33 @@ export function readLlmConfigFromEnv(
   };
 }
 
+function buildResponseFormat(provider: "openai" | "groq", model: string) {
+  if (provider === "groq" && !GROQ_STRICT_MODELS.has(model)) {
+    return { type: "json_object" as const };
+  }
+  return {
+    type: "json_schema" as const,
+    json_schema: {
+      name: "briefready_result",
+      strict: true,
+      schema: BRIEF_RESULT_JSON_SCHEMA,
+    },
+  };
+}
+
 /**
  * Single provider adapter for structured JSON output.
  * Supports:
+ * - Groq (`https://api.groq.com/openai/v1/chat/completions`, strict `json_schema` on supported models)
  * - OpenAI Chat Completions (`response_format: { type: "json_schema", strict: true }`)
- * - Google Gemini generateContent (`responseMimeType: "application/json"`, `responseJsonSchema`)
+ * - Google Gemini generateContent (`x-goog-api-key` header + `responseJsonSchema`)
  *
  * The API key stays strictly server-side and is never logged or sent to the browser.
  */
-export function createLlmCaller(config: LlmConfig): LlmCaller {
+export function createLlmCaller(
+  config: LlmConfig,
+  fetchImpl: typeof fetch = fetch,
+): LlmCaller {
   const timeoutMs = config.timeoutMs ?? DEFAULT_TIMEOUT_MS;
 
   return async function callLlm(
@@ -76,34 +112,29 @@ export function createLlmCaller(config: LlmConfig): LlmCaller {
       : SYSTEM_PROMPT;
 
     try {
-      if (config.provider === "openai") {
-        const response = await fetch(
-          "https://api.openai.com/v1/chat/completions",
-          {
-            method: "POST",
-            signal: controller.signal,
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${config.apiKey}`,
-            },
-            body: JSON.stringify({
-              model: config.model,
-              temperature: 0,
-              messages: [
-                { role: "system", content: systemInstruction },
-                { role: "user", content: userMessage },
-              ],
-              response_format: {
-                type: "json_schema",
-                json_schema: {
-                  name: "briefready_result",
-                  strict: true,
-                  schema: BRIEF_RESULT_JSON_SCHEMA,
-                },
-              },
-            }),
+      if (config.provider === "openai" || config.provider === "groq") {
+        const endpoint =
+          config.provider === "groq"
+            ? "https://api.groq.com/openai/v1/chat/completions"
+            : "https://api.openai.com/v1/chat/completions";
+
+        const response = await fetchImpl(endpoint, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${config.apiKey}`,
           },
-        );
+          body: JSON.stringify({
+            model: config.model,
+            temperature: 0,
+            messages: [
+              { role: "system", content: systemInstruction },
+              { role: "user", content: userMessage },
+            ],
+            response_format: buildResponseFormat(config.provider, config.model),
+          }),
+        });
 
         if (!response.ok) {
           throw new LlmAdapterError(
@@ -128,13 +159,14 @@ export function createLlmCaller(config: LlmConfig): LlmCaller {
       // Google Gemini REST API (`generateContent` with `responseJsonSchema`)
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         config.model,
-      )}:generateContent?key=${encodeURIComponent(config.apiKey)}`;
+      )}:generateContent`;
 
-      const response = await fetch(endpoint, {
+      const response = await fetchImpl(endpoint, {
         method: "POST",
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
+          "x-goog-api-key": config.apiKey,
         },
         body: JSON.stringify({
           systemInstruction: {

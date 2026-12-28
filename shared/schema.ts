@@ -108,7 +108,6 @@ export type AnalyzeRequest = z.infer<typeof analyzeRequestSchema>;
  */
 export const analyzeResponseSchema = z.object({
   result: resultSchema,
-  isDemo: z.boolean(),
   warnings: z.array(z.string()).default([]),
   nonProject: z.boolean().optional(),
 });

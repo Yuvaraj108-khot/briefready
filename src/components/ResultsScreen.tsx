@@ -24,7 +24,6 @@ interface ResultsScreenProps {
   checkedDeliverableIds: ReadonlySet<string>;
   warnings: readonly string[];
   nonProject: boolean;
-  isDemo: boolean;
   sampleTitle: string | null;
   isReanalyzing: boolean;
   replyError: string | null;
@@ -46,7 +45,6 @@ export function ResultsScreen({
   checkedDeliverableIds,
   warnings,
   nonProject,
-  isDemo,
   sampleTitle,
   isReanalyzing,
   replyError,
@@ -142,7 +140,6 @@ export function ResultsScreen({
       editedIds,
       summaryEdited,
       checkedDeliverableIds,
-      isDemo,
     });
   }
 
@@ -512,7 +509,6 @@ export function ResultsScreen({
             >
               <ClientReplyPanel
                 originalText={originalText}
-                isDemo={isDemo}
                 isSubmitting={isReanalyzing}
                 error={replyError}
                 changes={replyChanges}
