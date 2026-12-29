@@ -175,25 +175,32 @@ export function TourOverlay({
       aria-live="polite"
       className="fixed inset-0 z-50"
     >
-      {/* Soft translucent paper veil (light editorial style — no dark overlay) */}
-      <div
-        className="fixed inset-0 bg-[#f4efe3]/75 backdrop-blur-[1.5px]"
-        onClick={handleClose}
-        aria-hidden="true"
-      />
-
-      {/* Spotlight ring around active element */}
-      {rect && (
+      {/* Soft paper veil with a real transparent cutout over the active element */}
+      {rect ? (
+        <>
+          <div
+            className="fixed inset-0 bg-transparent"
+            onClick={handleClose}
+            aria-hidden="true"
+          />
+          <div
+            aria-hidden="true"
+            style={{
+              top: rect.top,
+              left: rect.left,
+              width: rect.width,
+              height: rect.height,
+              boxShadow:
+                "0 0 0 5px #ffd84d, 0 0 0 7px #1c1b22, 0 0 0 9999px rgba(244, 239, 227, 0.82)",
+            }}
+            className="pointer-events-none fixed z-50 rounded-[12px] border-2 border-ink bg-transparent transition-all duration-150"
+          />
+        </>
+      ) : (
         <div
+          className="fixed inset-0 bg-[#f4efe3]/82"
+          onClick={handleClose}
           aria-hidden="true"
-          style={{
-            top: rect.top,
-            left: rect.left,
-            width: rect.width,
-            height: rect.height,
-            boxShadow: "0 0 0 5px #ffd84d, 5px 5px 0 0 #1c1b22",
-          }}
-          className="pointer-events-none fixed z-50 rounded-[12px] border-2 border-ink bg-transparent transition-all duration-150"
         />
       )}
 
