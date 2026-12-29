@@ -9,6 +9,7 @@ interface PasteScreenProps {
   onSubmit: (text: string) => void;
   isLoading: boolean;
   externalError?: string | null;
+  onStartTour?: () => void;
 }
 
 export function PasteScreen({
@@ -17,6 +18,7 @@ export function PasteScreen({
   onSubmit,
   isLoading,
   externalError = null,
+  onStartTour,
 }: PasteScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const visibleError = error || externalError;
@@ -95,9 +97,22 @@ export function PasteScreen({
           </label>
 
           <div className="flex flex-wrap items-center gap-2">
+            {onStartTour && (
+              <button
+                type="button"
+                id="paste-tour-chip"
+                onClick={onStartTour}
+                disabled={isLoading}
+                className="rounded-full border border-ink bg-highlighter px-3 py-1 text-xs font-semibold text-ink hover:brightness-95 disabled:opacity-60"
+              >
+                Take a quick tour
+              </button>
+            )}
+
             <button
               type="button"
               id="try-sample-btn"
+              data-tour="sample-btn"
               onClick={handleTryDefaultSample}
               disabled={isLoading}
               className="ink-btn bg-paper px-3.5 py-1.5 text-sm font-semibold text-ink hover:bg-highlighter disabled:cursor-not-allowed disabled:opacity-60"
@@ -110,6 +125,7 @@ export function PasteScreen({
             </label>
             <select
               id="sample-picker"
+              data-tour="sample-picker"
               value={selectedSampleId}
               disabled={isLoading}
               onChange={(event) => {
@@ -132,6 +148,7 @@ export function PasteScreen({
         <div className="mt-3">
           <textarea
             id="client-request-input"
+            data-tour="textarea"
             name="clientRequest"
             rows={5}
             value={value}
@@ -187,6 +204,7 @@ export function PasteScreen({
           <button
             type="submit"
             id="analyze-submit-btn"
+            data-tour="analyze-btn"
             disabled={isLoading}
             className="ink-btn shrink-0 bg-ink px-5 py-2.5 text-sm font-semibold text-paper-soft hover:bg-[#2f2d38] disabled:cursor-not-allowed disabled:opacity-70"
           >

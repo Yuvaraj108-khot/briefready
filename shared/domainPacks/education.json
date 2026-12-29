@@ -1,0 +1,55 @@
+{
+  "id": "education",
+  "industry": "Education",
+  "projectType": "Learning platform",
+  "label": "Education — Learning platform",
+  "keywords": [
+    "tutor",
+    "tutoring",
+    "math",
+    "course",
+    "courses",
+    "student",
+    "students",
+    "teacher",
+    "school",
+    "class",
+    "classes",
+    "lesson",
+    "lessons",
+    "learning",
+    "assignment",
+    "assignments",
+    "education"
+  ],
+  "recommendations": [
+    {
+      "id": "edu-notes",
+      "category": "content",
+      "title": "Course notes & downloadable resources",
+      "reason": "Clarifies whether learners only view lessons or download PDFs/worksheets.",
+      "question": "Will you share downloadable notes, PDFs, or recorded lessons on the platform?"
+    },
+    {
+      "id": "edu-assignments",
+      "category": "features",
+      "title": "Assignments & submission tracking",
+      "reason": "Homework uploads and feedback loops add distinct backend/storage needs.",
+      "question": "Do students need to submit assignments or track progress online?"
+    },
+    {
+      "id": "edu-access",
+      "category": "features",
+      "title": "Student access & roles",
+      "reason": "Decides whether content is public or gated behind accounts/invites.",
+      "question": "Is the site public for everyone, or do students/parents need separate logins?"
+    },
+    {
+      "id": "edu-safeguarding",
+      "category": "done_criteria",
+      "title": "Parent/guardian contact flow",
+      "reason": "For younger learners, enquiries and scheduling often involve parents directly.",
+      "question": "Should enquiry and booking flows be tailored for parents/guardians or adult learners?"
+    }
+  ]
+}

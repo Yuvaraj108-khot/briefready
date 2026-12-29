@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_REQUESTS } from "./testFixtures.ts";
 import { CATEGORIES, TO_BE_CONFIRMED } from "./schema";
-import { findQuoteRange, verifyResult } from "./verifier";
+import { findQuoteRange, normalizeDomain, verifyResult } from "./verifier";
 
 describe("findQuoteRange", () => {
   it("matches quotes ignoring case, extra spaces, and curly quotes", () => {
@@ -201,5 +201,89 @@ describe("verifyResult", () => {
       expect(verified.addedCategories, sample.id).toHaveLength(0);
       expect(verified.warnings, sample.id).toHaveLength(0);
     }
+  });
+
+  it("flags and downgrades negation/meaning reversals", () => {
+    const source = "We need a bakery menu site. Please do not allow online payments.";
+    const verified = verifyResult(
+      {
+        summary: "Bakery site with online payments.",
+        items: [
+          {
+            id: "pay-rev",
+            category: "features",
+            label: "Online payments",
+            status: "confirmed",
+            quote: "do not allow online payments",
+            value: "Enable online payments",
+            question: null,
+          },
+        ],
+      },
+      source,
+    );
+
+    const item = verified.result.items.find((i) => i.id === "pay-rev")!;
+    expect(item.status).toBe("unclear");
+    expect(item.value).toBe(TO_BE_CONFIRMED);
+    expect(item.reviewFlags).toContain("negation_reversal");
+    expect(verified.flaggedReviewCount).toBe(1);
+    expect(verified.warnings.some((w) => w.toLowerCase().includes("negation"))).toBe(true);
+  });
+
+  it("flags and downgrades over-reach claims like stretching orders to online payment", () => {
+    const source = "Customers should be able to place orders from our menu.";
+    const verified = verifyResult(
+      {
+        summary: "Online ordering with payment gateway.",
+        items: [
+          {
+            id: "orders-pay",
+            category: "features",
+            label: "Online payment gateway",
+            status: "confirmed",
+            quote: "place orders",
+            value: "Stripe online payment integration",
+            question: null,
+          },
+        ],
+      },
+      source,
+    );
+
+    const item = verified.result.items.find((i) => i.id === "orders-pay")!;
+    expect(item.status).toBe("unclear");
+    expect(item.value).toBe(TO_BE_CONFIRMED);
+    expect(item.reviewFlags).toContain("over_reach");
+    expect(verified.flaggedReviewCount).toBe(1);
+    expect(verified.warnings.some((w) => w.toLowerCase().includes("over-reach"))).toBe(true);
+  });
+});
+
+describe("normalizeDomain", () => {
+  it("normalizes empty, unknown, none, and n/a industry values to Uncertain", () => {
+    for (const raw of ["", "   ", "unknown", "None", "N/A"]) {
+      const normalized = normalizeDomain({
+        industry: raw,
+        projectType: "Website",
+        packId: null,
+        uncertain: false,
+      });
+      expect(normalized.industry).toBe("Uncertain");
+      expect(normalized.uncertain).toBe(true);
+    }
+  });
+
+  it("trims clear industry values and forces uncertain: false", () => {
+    const normalized = normalizeDomain({
+      industry: "  Wedding Photography  ",
+      projectType: "  Portfolio site ",
+      packId: null,
+      uncertain: true,
+    });
+    expect(normalized.industry).toBe("Wedding Photography");
+    expect(normalized.projectType).toBe("Portfolio site");
+    expect(normalized.packId).toBeNull();
+    expect(normalized.uncertain).toBe(false);
   });
 });

@@ -4,6 +4,8 @@ import {
   DEMO_BAKERY_FOLLOWUP_RESULT,
 } from "./testFixtures.ts";
 import {
+  assessReworkRisk,
+  computeAdvisoryReadiness,
   computeReadiness,
   formatBriefMarkdown,
   mergeReplyResult,
@@ -133,9 +135,76 @@ describe("mergeReplyResult", () => {
 
     expect(changes.some((c) => c.kind === "kept_user_edit" && c.itemId === "bakery-style")).toBe(true);
     expect(changes.some((c) => c.kind === "confirmed" && c.itemId === "bakery-deadline")).toBe(true);
+    const deadlineChange = changes.find((c) => c.itemId === "bakery-deadline");
+    expect(deadlineChange?.changeLabel).toBe("Resolution");
+    const styleChange = changes.find((c) => c.itemId === "bakery-style");
+    expect(styleChange?.changeLabel).toBe("Kept your edit");
     const featureChange = changes.find((c) => c.itemId === "bakery-features");
+    expect(featureChange?.changeLabel).toBe("Modification / Contradiction");
     expect(featureChange?.summary).toContain("Detail updated:");
     expect(featureChange?.summary).not.toContain("Confirmed to Confirmed");
+  });
+
+  it("protects locked items even when they are not in editedIds", () => {
+    const previousItems = DEFAULT_SAMPLE.expected.items.map((item) =>
+      item.id === "bakery-deadline"
+        ? {
+            ...item,
+            locked: true,
+            status: "confirmed" as const,
+            value: "June 1 (locked)",
+            question: null,
+          }
+        : item,
+    );
+
+    const { mergedItems, changes } = mergeReplyResult(
+      previousItems,
+      new Set(),
+      DEMO_BAKERY_FOLLOWUP_RESULT.items,
+    );
+
+    const deadline = mergedItems.find((i) => i.id === "bakery-deadline")!;
+    expect(deadline.value).toBe("June 1 (locked)");
+    const change = changes.find((c) => c.itemId === "bakery-deadline");
+    expect(change?.changeLabel).toBe("Kept your edit");
+    expect(change?.summary).toContain("Locked");
+  });
+});
+
+describe("assessReworkRisk & computeAdvisoryReadiness", () => {
+  it("marks brief Blocked when a critical done_criteria item is missing, even if others are confirmed", () => {
+    const items: Item[] = [
+      {
+        id: "p",
+        category: "pages",
+        label: "Home",
+        status: "confirmed",
+        quote: "Home",
+        value: "Home page",
+        question: null,
+      },
+      {
+        id: "d",
+        category: "done_criteria",
+        label: "Launch sign-off",
+        status: "missing",
+        quote: null,
+        value: TO_BE_CONFIRMED,
+        question: "What counts as done?",
+      },
+    ];
+
+    expect(assessReworkRisk(items[1]).tier).toBe("critical");
+    const advisory = computeAdvisoryReadiness(items);
+    expect(advisory.label).toBe("Blocked");
+    expect(advisory.reasons.length).toBeGreaterThan(0);
+  });
+
+  it("returns Ready when every item is confirmed with no review flags", () => {
+    const advisory = computeAdvisoryReadiness(DEMO_BAKERY_FOLLOWUP_RESULT.items);
+    expect(advisory.label).toBe("Ready");
+    expect(advisory.disclaimer).toContain("Advisory");
   });
 });
 

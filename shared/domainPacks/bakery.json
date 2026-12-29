@@ -1,0 +1,50 @@
+{
+  "id": "bakery",
+  "industry": "Food & Bakery",
+  "projectType": "Online ordering",
+  "label": "Food & Bakery — Online ordering",
+  "keywords": [
+    "bakery",
+    "bread",
+    "cake",
+    "pastry",
+    "cafe",
+    "coffee",
+    "menu",
+    "catering",
+    "dessert",
+    "cookies",
+    "kitchen",
+    "food"
+  ],
+  "recommendations": [
+    {
+      "id": "bakery-customisation",
+      "category": "features",
+      "title": "Order customisation & dietary notes",
+      "reason": "Bakeries often need allergen labels, flavour/size choices, or cake inscription notes.",
+      "question": "Do customers need to specify flavours, sizes, cake messages, or dietary/allergen notes?"
+    },
+    {
+      "id": "bakery-advance-orders",
+      "category": "features",
+      "title": "Advance orders & lead-time rules",
+      "reason": "Fresh items usually require cutoff times (e.g. 24–48 hours ahead) or pickup date selection.",
+      "question": "Do you need lead-time cutoffs or scheduled pickup/delivery dates for orders?"
+    },
+    {
+      "id": "bakery-delivery",
+      "category": "done_criteria",
+      "title": "Pickup vs delivery zones",
+      "reason": "Clarifying local delivery radius, fees, or in-store pickup prevents checkout rework.",
+      "question": "Will you offer pickup only, or local delivery with specific zones and fees?"
+    },
+    {
+      "id": "bakery-menu-updates",
+      "category": "content",
+      "title": "Seasonal menu & price updates",
+      "reason": "Helps decide whether the menu should be editable by staff or static.",
+      "question": "How often do your menu items and prices change?"
+    }
+  ]
+}

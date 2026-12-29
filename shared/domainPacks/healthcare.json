@@ -1,0 +1,51 @@
+{
+  "id": "healthcare",
+  "industry": "Healthcare",
+  "projectType": "Clinic appointments",
+  "label": "Healthcare — Clinic appointments",
+  "keywords": [
+    "clinic",
+    "dental",
+    "dentist",
+    "doctor",
+    "patient",
+    "appointment",
+    "appointments",
+    "medical",
+    "health",
+    "therapy",
+    "physio",
+    "hospital",
+    "healthcare"
+  ],
+  "recommendations": [
+    {
+      "id": "health-scheduling",
+      "category": "features",
+      "title": "Slot scheduling & practitioner selection",
+      "reason": "Clinics typically need doctor/service selection and real-time availability rules.",
+      "question": "Do patients book a specific practitioner and time slot, or just request a callback?"
+    },
+    {
+      "id": "health-cancellation",
+      "category": "features",
+      "title": "Cancellation & rescheduling policy",
+      "reason": "Reduces missed appointments and avoids rework around reminder flows.",
+      "question": "How should patients cancel or reschedule an appointment, and is there a notice period?"
+    },
+    {
+      "id": "health-privacy",
+      "category": "done_criteria",
+      "title": "Patient data privacy & consent",
+      "reason": "Collecting health-related enquiries requires careful handling and minimal data collection.",
+      "question": "What patient details will the form collect, and what privacy/consent notice is required?"
+    },
+    {
+      "id": "health-access",
+      "category": "style",
+      "title": "Accessibility & emergency notice",
+      "reason": "Clear contrast, readable type, and urgent-care disclaimers are critical for clinic sites.",
+      "question": "Should we include an urgent/emergency care notice and specific accessibility standards?"
+    }
+  ]
+}

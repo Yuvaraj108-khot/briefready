@@ -1,0 +1,53 @@
+{
+  "id": "retail",
+  "industry": "Retail",
+  "projectType": "E-commerce",
+  "label": "Retail — E-commerce",
+  "keywords": [
+    "store",
+    "shop",
+    "shopify",
+    "ecommerce",
+    "e-commerce",
+    "product",
+    "products",
+    "catalogue",
+    "catalog",
+    "cart",
+    "checkout",
+    "inventory",
+    "roaster",
+    "shipping",
+    "orders"
+  ],
+  "recommendations": [
+    {
+      "id": "retail-catalogue",
+      "category": "pages",
+      "title": "Catalogue filters & variants",
+      "reason": "Product count, categories, and variants (size/colour/grind) shape navigation and layout.",
+      "question": "How many products and variants (e.g. size, colour, pack) will be listed at launch?"
+    },
+    {
+      "id": "retail-inventory",
+      "category": "features",
+      "title": "Inventory & out-of-stock handling",
+      "reason": "Decides whether stock syncs automatically or needs simple manual toggles.",
+      "question": "Do you need live stock tracking and automatic out-of-stock labels?"
+    },
+    {
+      "id": "retail-payment",
+      "category": "features",
+      "title": "Payment methods & tax setup",
+      "reason": "Payment gateways, refunds, and tax rules affect launch timelines significantly.",
+      "question": "Which payment methods (cards, UPI, COD, wallets) and tax rules do you need?"
+    },
+    {
+      "id": "retail-orders",
+      "category": "done_criteria",
+      "title": "Order confirmations & shipping policy",
+      "reason": "Prevents surprises around fulfillment emails, tracking, and returns.",
+      "question": "What confirmation emails, shipping rates, and return policies must be active at launch?"
+    }
+  ]
+}

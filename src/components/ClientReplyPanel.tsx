@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { ReplyChange } from "../../shared/priority";
+import type { PatchHistoryEntry, ReplyChange } from "../../shared/priority";
 import {
   DEFAULT_SAMPLE,
   SAMPLE_BAKERY_REPLY,
@@ -11,16 +11,18 @@ interface ClientReplyPanelProps {
   isSubmitting: boolean;
   error: string | null;
   changes: readonly ReplyChange[];
+  patchHistory: readonly PatchHistoryEntry[];
   onSubmitReply: (replyText: string) => void;
+  onDecideChange: (itemId: string, decision: "accepted" | "rejected") => void;
 }
 
 const CHANGE_BADGE: Record<ReplyChange["kind"], { label: string; className: string }> = {
   confirmed: {
-    label: "Closed → Confirmed",
+    label: "Resolution",
     className: "bg-[#e7f3ec] text-green-ok border-green-ok",
   },
   updated: {
-    label: "Updated",
+    label: "Modification / Contradiction",
     className: "bg-[#fff4d1] text-amber-warn border-amber-warn",
   },
   kept_user_edit: {
@@ -28,7 +30,7 @@ const CHANGE_BADGE: Record<ReplyChange["kind"], { label: string; className: stri
     className: "bg-paper text-ink border-ink",
   },
   added: {
-    label: "New item",
+    label: "Addition",
     className: "bg-highlighter text-ink border-ink",
   },
 };
@@ -38,7 +40,9 @@ export function ClientReplyPanel({
   isSubmitting,
   error,
   changes,
+  patchHistory,
   onSubmitReply,
+  onDecideChange,
 }: ClientReplyPanelProps) {
   const [replyText, setReplyText] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -184,31 +188,97 @@ export function ClientReplyPanel({
           <ul className="mt-3 space-y-2.5">
             {changes.map((change) => {
               const style = CHANGE_BADGE[change.kind];
+              const canReview =
+                change.kind !== "kept_user_edit" &&
+                (change.previousItem !== undefined || change.proposedItem !== undefined);
+              const decision = change.decision ?? "accepted";
               return (
                 <li
                   key={`${change.kind}-${change.itemId}`}
                   className="rounded-lg border border-ink/25 bg-paper px-3.5 py-2.5"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${style.className}`}
-                    >
-                      {style.label}
-                    </span>
-                    <span className="text-xs font-semibold text-ink-muted">
-                      {CATEGORY_LABELS[change.category]}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${style.className}`}
+                      >
+                        {change.changeLabel || style.label}
+                      </span>
+                      <span className="text-xs font-semibold text-ink-muted">
+                        {CATEGORY_LABELS[change.category]}
+                      </span>
+                    </div>
+
+                    {canReview && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onDecideChange(change.itemId, "accepted")}
+                          aria-pressed={decision === "accepted"}
+                          className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                            decision === "accepted"
+                              ? "border-green-ok bg-[#e7f3ec] text-green-ok"
+                              : "border-ink/30 bg-paper-soft text-ink-muted hover:border-ink hover:text-ink"
+                          }`}
+                        >
+                          Accept
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onDecideChange(change.itemId, "rejected")}
+                          aria-pressed={decision === "rejected"}
+                          className={`rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+                            decision === "rejected"
+                              ? "border-red-pen bg-[#fbe9e6] text-red-pen"
+                              : "border-ink/30 bg-paper-soft text-ink-muted hover:border-ink hover:text-ink"
+                          }`}
+                        >
+                          Reject
+                        </button>
+                      </div>
+                    )}
                   </div>
                   <p className="mt-1 text-sm font-semibold text-ink">
                     {change.label}
                   </p>
                   <p className="mt-0.5 text-xs leading-snug text-ink-muted">
                     {change.summary}
+                    {decision === "rejected" && (
+                      <span className="ml-1 font-semibold text-red-pen">
+                        (Rejected — reverted to previous state)
+                      </span>
+                    )}
                   </p>
                 </li>
               );
             })}
           </ul>
+        </section>
+      )}
+
+      {patchHistory.length > 0 && (
+        <section
+          aria-labelledby="patch-history-heading"
+          className="paper-card p-5"
+        >
+          <h3
+            id="patch-history-heading"
+            className="font-display text-base font-bold text-ink"
+          >
+            Session patch history
+          </h3>
+          <ol className="mt-2.5 space-y-2 text-xs text-ink-muted">
+            {patchHistory.map((entry) => (
+              <li
+                key={entry.id}
+                className="rounded-md border border-ink/20 bg-paper px-3 py-2"
+              >
+                <span className="font-semibold text-ink">{entry.timestampLabel}</span>
+                {" · "}
+                <span>{entry.summary}</span>
+              </li>
+            ))}
+          </ol>
         </section>
       )}
     </section>

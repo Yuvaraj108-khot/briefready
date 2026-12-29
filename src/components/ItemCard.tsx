@@ -1,12 +1,16 @@
 import { useState, type FormEvent } from "react";
+import { assessReworkRisk } from "../../shared/priority";
 import {
   CATEGORY_LABELS,
+  RISK_TIER_LABELS,
   STATUSES,
   STATUS_LABELS,
   TO_BE_CONFIRMED,
   type Item,
+  type RiskTier,
   type Status,
 } from "../../shared/schema";
+import { DecisionCard } from "./DecisionCard";
 import { StatusBadge } from "./StatusBadge";
 
 interface ItemCardProps {
@@ -18,8 +22,17 @@ interface ItemCardProps {
   isChecked: boolean;
   onSelect: () => void;
   onToggleChecked: () => void;
+  onToggleLock: () => void;
+  onProposeDecision: (itemId: string, proposedChoice: string | null) => void;
   onSaveEdit: (updated: Item) => void;
 }
+
+const RISK_PILL_STYLES: Record<RiskTier, string> = {
+  critical: "border-red-pen bg-[#fbe9e6] text-red-pen",
+  high: "border-amber-warn bg-[#fff4d1] text-amber-warn",
+  medium: "border-ink/40 bg-paper text-ink",
+  low: "border-green-ok/40 bg-[#e7f3ec] text-green-ok",
+};
 
 export function ItemCard({
   item,
@@ -30,6 +43,8 @@ export function ItemCard({
   isChecked,
   onSelect,
   onToggleChecked,
+  onToggleLock,
+  onProposeDecision,
   onSaveEdit,
 }: ItemCardProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -37,6 +52,7 @@ export function ItemCard({
   const [status, setStatus] = useState<Status>(item.status);
   const [value, setValue] = useState(item.value);
   const [question, setQuestion] = useState(item.question ?? "");
+  const risk = assessReworkRisk(item);
 
   function openEditor() {
     setLabel(item.label);
@@ -100,10 +116,39 @@ export function ItemCard({
                   Edited by you
                 </span>
               )}
+
+              {item.locked && (
+                <span className="rounded-full border border-ink bg-highlighter px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-ink">
+                  Locked
+                </span>
+              )}
+
+              {item.status !== "confirmed" && (
+                <span
+                  title={risk.reason}
+                  className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${RISK_PILL_STYLES[risk.tier]}`}
+                >
+                  {RISK_TIER_LABELS[risk.tier]} risk
+                </span>
+              )}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <StatusBadge status={item.status} />
+              <button
+                type="button"
+                onClick={onToggleLock}
+                aria-pressed={Boolean(item.locked)}
+                aria-label={item.locked ? `Unlock ${item.label}` : `Lock ${item.label} from reply overwrites`}
+                title={item.locked ? "Locked from incoming replies" : "Lock this item from reply overwrites"}
+                className={`rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                  item.locked
+                    ? "border-ink bg-highlighter text-ink"
+                    : "border-ink/40 bg-paper text-ink-muted hover:border-ink hover:text-ink"
+                }`}
+              >
+                {item.locked ? "Unlock" : "Lock"}
+              </button>
               {!isEditing && (
                 <button
                   type="button"
@@ -164,6 +209,15 @@ export function ItemCard({
                   </p>
                 )}
               </div>
+
+              {item.reviewFlags && item.reviewFlags.length > 0 && (
+                <div className="mt-3 rounded-md border border-red-pen bg-[#fbe9e6] px-3 py-2 text-xs text-red-pen">
+                  <strong className="uppercase tracking-wide">Needs human review:</strong>{" "}
+                  {item.reviewFlags.includes("negation_reversal")
+                    ? "Possible negation/exclusion reversal detected in the quote context."
+                    : "Possible over-reach beyond what the client quote supports."}
+                </div>
+              )}
 
               {item.question && (
                 <div className="mt-3 rounded-md border border-ink/20 bg-paper px-3 py-2">
@@ -280,6 +334,10 @@ export function ItemCard({
                 </span>
               </div>
             </form>
+          )}
+
+          {!isEditing && item.status === "unclear" && (
+            <DecisionCard item={item} onPropose={onProposeDecision} />
           )}
         </div>
       </article>

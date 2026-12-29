@@ -4,6 +4,7 @@ import {
   resultSchema,
   type AnalyzeResponse,
 } from "../../shared/schema.ts";
+import { detectDomain } from "../../shared/domainPacks.ts";
 import { verifyResult } from "../../shared/verifier.ts";
 import {
   LlmAdapterError,
@@ -191,6 +192,7 @@ export async function handleAnalyzeRequest(
 
     const verified = verifyResult(schemaCheck.data, combinedSource);
     const nonProject = looksNonProject(combinedSource);
+    const domain = verified.result.domain ?? detectDomain(combinedSource);
     return {
       status: 200,
       body: {
@@ -202,6 +204,7 @@ export async function handleAnalyzeRequest(
             ]
           : verified.warnings,
         nonProject,
+        domain,
       },
     };
   }

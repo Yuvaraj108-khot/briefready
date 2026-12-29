@@ -4,6 +4,7 @@ import {
   TO_BE_CONFIRMED,
   resultSchema,
   type Category,
+  type DomainInfo,
   type Item,
   type Result,
 } from "./schema.ts";
@@ -18,6 +19,125 @@ export interface VerifyOutput {
   warnings: string[];
   downgradedCount: number;
   addedCategories: Category[];
+  flaggedReviewCount: number;
+}
+
+const NEGATION_IN_SOURCE_RE =
+  /\b(do not|don't|dont|not allow|not include|not accept|not need|not want|not require|never|cannot|can't|exclude|excluding|without|skip|avoid|no online|no payment|no payments|no login|no account|no accounts|no blog|no app)\b/i;
+
+const NEGATION_IN_CLAIM_RE =
+  /\b(no|not|without|never|exclude|excluding|excluded|disable|disabled|don't|do not|cannot|can't|skip|omit|avoid|disallow|disallowed|none|off)\b/i;
+
+interface OverReachRule {
+  id: string;
+  claimRe: RegExp;
+  sourceEvidenceRe: RegExp;
+  explanation: string;
+}
+
+const OVER_REACH_RULES: readonly OverReachRule[] = [
+  {
+    id: "payment",
+    claimRe:
+      /\b(online payment|online payments|payment gateway|stripe|paypal|razorpay|apple pay|card payment|card payments|upi)\b/i,
+    sourceEvidenceRe:
+      /\b(payment|payments|pay online|stripe|paypal|razorpay|apple pay|card|cards|upi|credit card|debit card|checkout|paid)\b/i,
+    explanation:
+      "Claim adds online payment requirements not stated in the client text.",
+  },
+  {
+    id: "auth",
+    claimRe:
+      /\b(user accounts?|login system|authentication|oauth|sign[- ]?up|sign[- ]?in|role[- ]?based access|rbac)\b/i,
+    sourceEvidenceRe:
+      /\b(login|log in|account|accounts|auth|authentication|password|sign[- ]?in|sign[- ]?up|oauth|member|portal|roles?)\b/i,
+    explanation:
+      "Claim adds user accounts or authentication not stated in the client text.",
+  },
+  {
+    id: "admin_cms",
+    claimRe: /\b(admin panel|admin dashboard|cms|content management system)\b/i,
+    sourceEvidenceRe:
+      /\b(admin|cms|dashboard|manage content|self[- ]edit|backend)\b/i,
+    explanation:
+      "Claim adds an admin panel or CMS not stated in the client text.",
+  },
+  {
+    id: "native_app",
+    claimRe: /\b(native mobile app|ios app|android app|app store|play store)\b/i,
+    sourceEvidenceRe:
+      /\b(ios|android|app store|play store|native app|mobile app)\b/i,
+    explanation:
+      "Claim stretches a web/mobile-friendly request into a native mobile app.",
+  },
+  {
+    id: "realtime",
+    claimRe:
+      /\b(real[- ]?time sync|live tracking|push notifications?|sms alerts?|automated emails?)\b/i,
+    sourceEvidenceRe:
+      /\b(real[- ]?time|live sync|live tracking|push notification|sms|text message|automated email|auto[- ]?reply)\b/i,
+    explanation:
+      "Claim adds real-time sync or automated notification features not stated in the client text.",
+  },
+  {
+    id: "i18n",
+    claimRe: /\b(multi[- ]?language|multilingual|i18n|translations?)\b/i,
+    sourceEvidenceRe:
+      /\b(language|languages|multilingual|multi[- ]?language|translate|translation|bilingual)\b/i,
+    explanation:
+      "Claim adds multi-language support not stated in the client text.",
+  },
+];
+
+/**
+ * Checks whether the client quote (or immediate preceding context) contains a
+ * negation cue while the extracted claim drops that negation (meaning reversal).
+ */
+export function detectNegationReversal(
+  sourceText: string,
+  matchStart: number,
+  matchEnd: number,
+  claimText: string,
+): boolean {
+  const windowStart = Math.max(0, matchStart - 45);
+  const windowEnd = Math.min(sourceText.length, matchEnd + 15);
+  const localContext = sourceText.slice(windowStart, windowEnd);
+  const exactQuote = sourceText.slice(matchStart, matchEnd);
+
+  // Check exact quote first, or a short prefix ending right at the quote.
+  const prefixContext = sourceText.slice(windowStart, matchStart);
+  const quoteHasNegation = NEGATION_IN_SOURCE_RE.test(exactQuote);
+  const prefixHasNegation =
+    /\b(do not|don't|dont|not allow|not include|not accept|not need|not want|not require|never|cannot|can't|without|no|exclude|excluding|skip|avoid)\s+(?:\w+\s+){0,2}$/i.test(
+      prefixContext,
+    ) || NEGATION_IN_SOURCE_RE.test(localContext) && /\b(no|not|don't|do not|without|never)\b/i.test(prefixContext);
+
+  if (!quoteHasNegation && !prefixHasNegation) {
+    return false;
+  }
+
+  return !NEGATION_IN_CLAIM_RE.test(claimText);
+}
+
+/**
+ * Checks whether an extracted claim stretches a modest request into a larger
+ * technical commitment that lacks supporting evidence in the client text.
+ */
+export function detectOverReach(
+  quoteText: string,
+  sourceText: string,
+  claimText: string,
+): string | null {
+  for (const rule of OVER_REACH_RULES) {
+    if (
+      rule.claimRe.test(claimText) &&
+      !rule.sourceEvidenceRe.test(quoteText) &&
+      !rule.sourceEvidenceRe.test(sourceText)
+    ) {
+      return rule.explanation;
+    }
+  }
+  return null;
 }
 
 function normalizeChar(char: string): string {
@@ -159,6 +279,37 @@ function ensureUniqueId(baseId: string, usedIds: Set<string>): string {
   return unique;
 }
 
+const UNCERTAIN_INDUSTRY_VALUES = new Set([
+  "",
+  "unknown",
+  "none",
+  "n/a",
+  "na",
+  "uncertain",
+]);
+
+/**
+ * Normalizes AI-extracted domain info:
+ * - Trims `industry` and maps empty, "unknown", "none", "n/a", or "uncertain"
+ *   to `"Uncertain"` with `uncertain: true`.
+ * - Whenever a clear industry value is returned, sets `uncertain: false`.
+ */
+export function normalizeDomain(domain: DomainInfo): DomainInfo {
+  const trimmedIndustry = domain.industry.trim();
+  const isUncertain = UNCERTAIN_INDUSTRY_VALUES.has(
+    trimmedIndustry.toLowerCase(),
+  );
+  const trimmedProjectType = domain.projectType.trim();
+
+  return {
+    ...domain,
+    industry: isUncertain ? "Uncertain" : trimmedIndustry,
+    projectType: trimmedProjectType || "General web project",
+    packId: domain.packId ?? null,
+    uncertain: isUncertain ? true : false,
+  };
+}
+
 /**
  * Pure deterministic verifier that enforces BriefReady's honesty rule after AI extraction.
  * - Validates structure with Zod.
@@ -176,6 +327,7 @@ export function verifyResult(
   const usedIds = new Set<string>();
   const presentCategories = new Set<Category>();
   let downgradedCount = 0;
+  let flaggedReviewCount = 0;
 
   const verifiedItems: Item[] = parsed.items.map((rawItem) => {
     const id = ensureUniqueId(rawItem.id, usedIds);
@@ -232,6 +384,51 @@ export function verifyResult(
       }
 
       const exactQuote = sourceText.slice(range.start, range.end);
+      const claimText = `${rawItem.label} ${rawItem.value}`;
+
+      if (detectNegationReversal(sourceText, range.start, range.end, claimText)) {
+        downgradedCount += 1;
+        flaggedReviewCount += 1;
+        warnings.push(
+          `Possible negation reversal on "${rawItem.label}" (quote context says not/no/without). Downgraded to Unclear for human review.`,
+        );
+        return {
+          ...rawItem,
+          id,
+          status: "unclear",
+          quote: exactQuote,
+          value: TO_BE_CONFIRMED,
+          question:
+            rawItem.question?.trim() ||
+            `The message appears to exclude or restrict "${rawItem.label}". Should this be excluded from scope?`,
+          reviewFlags: Array.from(
+            new Set([...(rawItem.reviewFlags ?? []), "negation_reversal"]),
+          ),
+        };
+      }
+
+      const overReachReason = detectOverReach(exactQuote, sourceText, claimText);
+      if (overReachReason) {
+        downgradedCount += 1;
+        flaggedReviewCount += 1;
+        warnings.push(
+          `Possible over-reach on "${rawItem.label}": ${overReachReason} Downgraded to Unclear for human review.`,
+        );
+        return {
+          ...rawItem,
+          id,
+          status: "unclear",
+          quote: exactQuote,
+          value: TO_BE_CONFIRMED,
+          question:
+            rawItem.question?.trim() ||
+            `You mentioned "${exactQuote}". Do you specifically require "${rawItem.label}", or something simpler?`,
+          reviewFlags: Array.from(
+            new Set([...(rawItem.reviewFlags ?? []), "over_reach"]),
+          ),
+        };
+      }
+
       return {
         ...rawItem,
         id,
@@ -301,13 +498,19 @@ export function verifyResult(
       ? "No requirements could be confirmed with exact quotes from this message."
       : parsed.summary.trim();
 
+  const normalizedDomain = parsed.domain
+    ? normalizeDomain(parsed.domain)
+    : undefined;
+
   return {
     result: {
       summary,
+      ...(normalizedDomain ? { domain: normalizedDomain } : {}),
       items: verifiedItems,
     },
     warnings,
     downgradedCount,
     addedCategories,
+    flaggedReviewCount,
   };
 }
